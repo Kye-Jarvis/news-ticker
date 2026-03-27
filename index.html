@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PoliWatch — Live News Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --border: #222222;
+    --text: #e8e8e0;
+    --muted: #555;
+    --iran: #e63946;
+    --gaza: #f4a261;
+    --aus: #2a9d8f;
+    --us: #457b9d;
+    --tick-speed: 30s;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 3px;
+    color: var(--text);
+  }
+
+  .logo span { color: var(--iran); }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+
+  .live-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #e63946;
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  .last-updated {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  /* ── TICKER BAR ── */
+  .ticker-bar {
+    background: #111;
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    position: relative;
+  }
+
+  .ticker-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 14px;
+    letter-spacing: 2px;
+    padding: 0 18px;
+    background: var(--iran);
+    color: #fff;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    z-index: 2;
+  }
+
+  .ticker-track {
+    display: flex;
+    animation: ticker var(--tick-speed) linear infinite;
+    white-space: nowrap;
+  }
+
+  .ticker-track:hover { animation-play-state: paused; }
+
+  @keyframes ticker {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  .ticker-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 32px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: #ccc;
+    border-right: 1px solid var(--border);
+  }
+
+  .ticker-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* ── TOPIC FILTERS ── */
+  .filters {
+    display: flex;
+    gap: 8px;
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .filter-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    margin-right: 8px;
+  }
+
+  .filter-btn {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 6px 16px;
+    border-radius: 2px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    transition: all 0.2s;
+  }
+
+  .filter-btn:hover { color: var(--text); border-color: var(--border); }
+
+  .filter-btn.active[data-topic="all"] { background: #222; color: var(--text); border-color: #444; }
+  .filter-btn.active[data-topic="Iran"] { background: rgba(230,57,70,0.15); color: var(--iran); border-color: var(--iran); }
+  .filter-btn.active[data-topic="Gaza"] { background: rgba(244,162,97,0.15); color: var(--gaza); border-color: var(--gaza); }
+  .filter-btn.active[data-topic="Australian Politics"] { background: rgba(42,157,143,0.15); color: var(--aus); border-color: var(--aus); }
+  .filter-btn.active[data-topic="US Politics"] { background: rgba(69,123,157,0.15); color: var(--us); border-color: var(--us); }
+
+  .refresh-btn {
+    margin-left: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 6px 16px;
+    border-radius: 2px;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    transition: all 0.2s;
+  }
+
+  .refresh-btn:hover { color: var(--text); border-color: #444; }
+  .refresh-btn.spinning { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── MAIN GRID ── */
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 0;
+    min-height: calc(100vh - 160px);
+  }
+
+  /* ── ARTICLES FEED ── */
+  .feed {
+    padding: 24px 32px;
+    border-right: 1px solid var(--border);
+  }
+
+  .feed-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .feed-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+
+  .article-count {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* ── ARTICLE CARD ── */
+  .article-card {
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 18px 20px;
+    margin-bottom: 10px;
+    background: var(--surface);
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    animation: fadeIn 0.4s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .article-card:hover {
+    border-color: #333;
+    background: #161616;
+    transform: translateX(3px);
+  }
+
+  .topic-stripe {
+    width: 3px;
+    border-radius: 2px;
+    flex-shrink: 0;
+    align-self: stretch;
+    min-height: 40px;
+  }
+
+  .article-body { flex: 1; }
+
+  .article-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+
+  .topic-tag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    padding: 2px 8px;
+    border-radius: 2px;
+    font-weight: 500;
+  }
+
+  .source-name {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  .article-time {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    margin-left: auto;
+  }
+
+  .article-title {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .article-title:hover { color: #fff; }
+
+  .sentiment-badge {
+    display: inline-block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1px;
+    margin-top: 8px;
+    padding: 2px 8px;
+    border-radius: 2px;
+  }
+
+  .sentiment-negative { background: rgba(230,57,70,0.1); color: #e63946; }
+  .sentiment-neutral { background: rgba(85,85,85,0.2); color: #888; }
+  .sentiment-positive { background: rgba(42,157,143,0.1); color: #2a9d8f; }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    padding: 24px 20px;
+  }
+
+  .sidebar-section {
+    margin-bottom: 32px;
+  }
+
+  .sidebar-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 3px;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid #1a1a1a;
+  }
+
+  .stat-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .stat-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+  .stat-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    letter-spacing: 1px;
+  }
+
+  /* ── LOADING / EMPTY ── */
+  .loading-state, .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  .loading-bar {
+    width: 120px;
+    height: 2px;
+    background: var(--border);
+    margin: 16px auto;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .loading-bar-inner {
+    height: 100%;
+    background: var(--iran);
+    animation: load 1.5s ease-in-out infinite;
+    border-radius: 2px;
+  }
+
+  @keyframes load {
+    0% { width: 0%; margin-left: 0; }
+    50% { width: 60%; margin-left: 20%; }
+    100% { width: 0%; margin-left: 100%; }
+  }
+
+  .error-state {
+    text-align: center;
+    padding: 40px 20px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--iran);
+    letter-spacing: 1px;
+    border: 1px solid rgba(230,57,70,0.2);
+    border-radius: 3px;
+    margin: 20px 0;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 12px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .footer-text {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">Poli<span>Watch</span></div>
+  <div class="live-badge">
+    <div class="live-dot"></div>
+    LIVE
+  </div>
+  <div class="last-updated" id="lastUpdated">—</div>
+</header>
+
+<!-- TICKER -->
+<div class="ticker-bar">
+  <div class="ticker-label">BREAKING</div>
+  <div style="overflow:hidden;flex:1;">
+    <div class="ticker-track" id="tickerTrack">
+      <div class="ticker-item"><span class="ticker-dot" style="background:#555"></span>Fetching latest headlines...</div>
+      <div class="ticker-item"><span class="ticker-dot" style="background:#555"></span>Fetching latest headlines...</div>
+    </div>
+  </div>
+</div>
+
+<!-- FILTERS -->
+<div class="filters">
+  <span class="filter-label">FILTER //</span>
+  <button class="filter-btn active" data-topic="all" onclick="filterTopic('all')">ALL</button>
+  <button class="filter-btn" data-topic="Iran" onclick="filterTopic('Iran')">IRAN</button>
+  <button class="filter-btn" data-topic="Gaza" onclick="filterTopic('Gaza')">GAZA</button>
+  <button class="filter-btn" data-topic="Australian Politics" onclick="filterTopic('Australian Politics')">AUS POLITICS</button>
+  <button class="filter-btn" data-topic="US Politics" onclick="filterTopic('US Politics')">US POLITICS</button>
+  <button class="refresh-btn" onclick="fetchAllNews()" id="refreshBtn">↻ REFRESH</button>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="feed">
+    <div class="feed-header">
+      <span class="feed-title">LATEST ARTICLES</span>
+      <span class="article-count" id="articleCount">—</span>
+    </div>
+    <div id="feedContent">
+      <div class="loading-state">
+        FETCHING INTELLIGENCE
+        <div class="loading-bar"><div class="loading-bar-inner"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-title">TOPIC BREAKDOWN</div>
+      <div class="stat-row">
+        <span class="stat-label"><span class="stat-dot" style="background:var(--iran)"></span>Iran</span>
+        <span class="stat-value" id="count-Iran" style="color:var(--iran)">0</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label"><span class="stat-dot" style="background:var(--gaza)"></span>Gaza</span>
+        <span class="stat-value" id="count-Gaza" style="color:var(--gaza)">0</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label"><span class="stat-dot" style="background:var(--aus)"></span>Aus Politics</span>
+        <span class="stat-value" id="count-Australian Politics" style="color:var(--aus)">0</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label"><span class="stat-dot" style="background:var(--us)"></span>US Politics</span>
+        <span class="stat-value" id="count-US Politics" style="color:var(--us)">0</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-title">SENTIMENT</div>
+      <div class="stat-row">
+        <span class="stat-label">Negative</span>
+        <span class="stat-value" id="sent-negative" style="color:var(--iran)">0</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Neutral</span>
+        <span class="stat-value" id="sent-neutral" style="color:#555">0</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Positive</span>
+        <span class="stat-value" id="sent-positive" style="color:var(--aus)">0</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-title">INFO</div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);line-height:1.8;">
+        <div>SOURCE // NewsAPI.org</div>
+        <div>REFRESH // Every 30 min</div>
+        <div>TOPICS // 4 active</div>
+        <div style="margin-top:12px;color:#333;">Built with Appwrite +<br>GitHub Education</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span class="footer-text">POLIWATCH // MQU POLITICS & MEDIA</span>
+  <span class="footer-text" id="totalCount">0 ARTICLES TRACKED</span>
+</footer>
+
+<script>
+  // ── CONFIG ──
+  const NEWS_API_KEY = 'f39066fcad2c4373b1447e9168e93689';
+  const APPWRITE_ENDPOINT = 'https://syd.cloud.appwrite.io/v1';
+  const PROJECT_ID = '69c619a100061bd29563';
+  const DATABASE_ID = '69c619fe002a6b0e68c7';
+  const COLLECTION_ID = '69c61ae9001fe4b73a38';
+
+  const TOPICS = [
+    { name: 'Iran', query: 'Iran', color: 'var(--iran)', hex: '#e63946' },
+    { name: 'Gaza', query: 'Gaza', color: 'var(--gaza)', hex: '#f4a261' },
+    { name: 'Australian Politics', query: 'Australia politics', color: 'var(--aus)', hex: '#2a9d8f' },
+    { name: 'US Politics', query: 'US politics Trump', color: 'var(--us)', hex: '#457b9d' },
+  ];
+
+  let allArticles = [];
+  let currentFilter = 'all';
+
+  // ── SENTIMENT ──
+  function getSentiment(title) {
+    const neg = ['attack','war','crisis','killed','death','bomb','strike','conflict','violence','threat','sanction','arrest','crash','fail','deny','protest','fire','disaster'];
+    const pos = ['deal','peace','agreement','progress','success','hope','improve','support','aid','relief','ceasefire','diplomatic','talks'];
+    const t = title.toLowerCase();
+    if (neg.some(w => t.includes(w))) return 'negative';
+    if (pos.some(w => t.includes(w))) return 'positive';
+    return 'neutral';
+  }
+
+  // ── FETCH FROM NEWSAPI (via CORS proxy) ──
+  async function fetchTopic(topic) {
+    const target = `https://newsapi.org/v2/everything?q=${encodeURIComponent(topic.query)}&sortBy=publishedAt&pageSize=10&language=en&apiKey=${NEWS_API_KEY}`;
+    const proxy = `https://corsproxy.io/?url=${encodeURIComponent(target)}`;
+    try {
+      const res = await fetch(proxy);
+      const data = await res.json();
+      if (data.status !== 'ok') return [];
+      return (data.articles || []).map(a => ({
+        title: a.title,
+        source: a.source?.name || 'Unknown',
+        url: a.url,
+        topic: topic.name,
+        publishedAt: a.publishedAt,
+        sentiment: getSentiment(a.title || ''),
+        color: topic.color,
+        hex: topic.hex,
+      }));
+    } catch (e) {
+      console.error('Fetch error:', e);
+      return [];
+    }
+  }
+
+  // ── SAVE TO APPWRITE ──
+  async function saveToAppwrite(article) {
+    try {
+      await fetch(`${APPWRITE_ENDPOINT}/databases/${DATABASE_ID}/collections/${COLLECTION_ID}/documents`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Appwrite-Project': PROJECT_ID,
+        },
+        body: JSON.stringify({
+          documentId: 'unique()',
+          data: {
+            title: article.title?.substring(0, 255) || '',
+            source: article.source?.substring(0, 100) || '',
+            url: article.url?.substring(0, 500) || '',
+            topic: article.topic?.substring(0, 100) || '',
+            publishedAt: article.publishedAt?.substring(0, 50) || '',
+            sentiment: article.sentiment?.substring(0, 20) || '',
+          }
+        })
+      });
+    } catch (e) { /* silent fail — display still works */ }
+  }
+
+  // ── FORMAT TIME ──
+  function timeAgo(dateStr) {
+    if (!dateStr) return '—';
+    const diff = Date.now() - new Date(dateStr).getTime();
+    const m = Math.floor(diff / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}h ago`;
+    return `${Math.floor(h/24)}d ago`;
+  }
+
+  // ── RENDER ARTICLES ──
+  function renderArticles(articles) {
+    const feed = document.getElementById('feedContent');
+    if (!articles.length) {
+      feed.innerHTML = '<div class="empty-state">NO ARTICLES FOUND</div>';
+      return;
+    }
+    feed.innerHTML = articles.map(a => `
+      <div class="article-card" onclick="window.open('${a.url}','_blank')">
+        <div class="topic-stripe" style="background:${a.hex}"></div>
+        <div class="article-body">
+          <div class="article-meta">
+            <span class="topic-tag" style="background:${a.hex}22;color:${a.hex}">${a.topic.toUpperCase()}</span>
+            <span class="source-name">${a.source}</span>
+            <span class="article-time">${timeAgo(a.publishedAt)}</span>
+          </div>
+          <div class="article-title">${a.title}</div>
+          <span class="sentiment-badge sentiment-${a.sentiment}">${a.sentiment.toUpperCase()}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ── UPDATE TICKER ──
+  function updateTicker(articles) {
+    const track = document.getElementById('tickerTrack');
+    if (!articles.length) return;
+    const items = articles.slice(0, 20).map(a =>
+      `<div class="ticker-item"><span class="ticker-dot" style="background:${a.hex}"></span>${a.topic.toUpperCase()}: ${a.title}</div>`
+    ).join('');
+    track.innerHTML = items + items; // doubled for seamless loop
+  }
+
+  // ── UPDATE STATS ──
+  function updateStats(articles) {
+    TOPICS.forEach(t => {
+      const el = document.getElementById(`count-${t.name}`);
+      if (el) el.textContent = articles.filter(a => a.topic === t.name).length;
+    });
+    ['negative','neutral','positive'].forEach(s => {
+      const el = document.getElementById(`sent-${s}`);
+      if (el) el.textContent = articles.filter(a => a.sentiment === s).length;
+    });
+    document.getElementById('totalCount').textContent = `${articles.length} ARTICLES TRACKED`;
+    document.getElementById('articleCount').textContent = `${articles.length} results`;
+  }
+
+  // ── FILTER ──
+  function filterTopic(topic) {
+    currentFilter = topic;
+    document.querySelectorAll('.filter-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.topic === topic);
+    });
+    const filtered = topic === 'all' ? allArticles : allArticles.filter(a => a.topic === topic);
+    renderArticles(filtered);
+  }
+
+  // ── MAIN FETCH ──
+  async function fetchAllNews() {
+    const btn = document.getElementById('refreshBtn');
+    btn.textContent = '↻ FETCHING...';
+    btn.style.color = 'var(--iran)';
+
+    document.getElementById('feedContent').innerHTML = `
+      <div class="loading-state">
+        FETCHING INTELLIGENCE
+        <div class="loading-bar"><div class="loading-bar-inner"></div></div>
+      </div>`;
+
+    try {
+      const results = await Promise.all(TOPICS.map(fetchTopic));
+      allArticles = results.flat().sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
+
+      // Save to Appwrite in background
+      allArticles.slice(0, 20).forEach(a => saveToAppwrite(a));
+
+      updateTicker(allArticles);
+      updateStats(allArticles);
+      filterTopic(currentFilter);
+
+      const now = new Date();
+      document.getElementById('lastUpdated').textContent =
+        `UPDATED ${now.toLocaleTimeString('en-AU', {hour:'2-digit',minute:'2-digit'})} AEDT`;
+
+    } catch (e) {
+      document.getElementById('feedContent').innerHTML =
+        `<div class="error-state">⚠ ERROR FETCHING ARTICLES<br><br>${e.message}</div>`;
+    }
+
+    btn.textContent = '↻ REFRESH';
+    btn.style.color = '';
+  }
+
+  // ── INIT ──
+  fetchAllNews();
+  setInterval(fetchAllNews, 30 * 60 * 1000); // auto-refresh every 30 min
+</script>
+</body>
+</html>
